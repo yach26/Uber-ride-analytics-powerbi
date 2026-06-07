@@ -25,6 +25,8 @@ Based on the statistical analysis of the dataset (`uber_cleaned.csv`), here are 
 *   📁 **[UBER_Dashboard.pdf](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/UBER_Dashboard.pdf)**: A static PDF export of the dashboard sheets for quick previewing.
 *   📁 **[uber_cleaned.csv](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/uber_cleaned.csv)**: Cleaned, structured dataset used for building the dashboard (150,000 records).
 *   📁 **[UBER_Dashboard.pbip](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/UBER_Dashboard.pbip)**: Power BI project metadata file.
+*   📁 **[uber-dashboard.ipynb](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/uber-dashboard.ipynb)**: Data cleaning, analysis, and feature engineering notebook.
+*   📁 **[uber-ml-ride-success.ipynb](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/uber-ml-ride-success.ipynb)**: Predictive modeling experiments to classify whether a ride booking will succeed.
 
 ---
 
@@ -70,6 +72,49 @@ To fix ride cancellations, we analyzed top-reported cancellation tags:
     2.  *Customer was coughing/sick* (6,751 cases)
     3.  *Personal & Car related issues* (6,726 cases)
     4.  *More than permitted people in car* (6,686 cases)
+
+---
+
+## 🧹 Data Cleaning & Feature Engineering
+
+In the notebook **[uber-dashboard.ipynb](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/uber-dashboard.ipynb)**, we performed extensive data cleaning and prepared the raw ride booking records (`ncr_ride_bookings.csv`) for our Power BI semantic model:
+1.  **Temporal Feature Engineering**: Converted the raw string `Date` and `Time` columns into standard datetime formats and extracted sub-dimensions: `Hour`, `Minute`, `Day`, `Month`, `Weekday`, and ISO `Week`.
+2.  **Calculated Fields**:
+    *   `Cancelled`: A binary flag (`1` for cancelled/incomplete, `0` for completed) to simplify cancellation volume analytics.
+    *   `Revenue_per_KM`: Computed dynamically as `Booking Value / Ride Distance`.
+    *   `Is_Weekend`: A binary flag identifying Saturday and Sunday.
+    *   `Peak_Hour`: An operational flag identifying high-commute slots: **7:00 AM - 10:00 AM** and **5:00 PM - 9:00 PM** (17:00-21:00).
+3.  **Data Quality Validation**: Filtered out duplication and checked completeness across rating and value distributions, writing the output to **`uber_cleaned.csv`**.
+
+---
+
+## 🤖 Machine Learning Experiments & Insights
+
+In the notebook **[uber-ml-ride-success.ipynb](file:///c:/Users/Kailash%20Sharma/OneDrive/Desktop/Dashboard_1_UBER/uber-ml-ride-success.ipynb)**, we investigated whether we can predict `Ride_Success` (1 = Completed, 0 = Cancelled/Incomplete) using spatial, temporal, and operational features.
+
+### 🧪 ML Model Performances
+1.  **Logistic Regression**:
+    *   *Accuracy*: `52.99%` (with balanced class weights)
+    *   *F1-Score for Cancellations*: `0.45`
+    *   *Outcome*: Performed slightly better than a random guess; struggled heavily to separate the classes due to linear constraints.
+2.  **Random Forest (With Turn-Around Times)**:
+    *   *Accuracy*: `95.11%`
+    *   *ROC-AUC*: `0.9797`
+    *   *Outcome*: Extremely high accuracy. However, feature importance showed that **`Avg CTAT`** (Customer Turn Around Time) and **`Avg VTAT`** (Vehicle Turn Around Time) made up **97.8%** of the model's split decisions.
+
+### ⚠️ The Discovery: Target Leakage (Data Leakage)
+*   **What is Target Leakage?** `Avg CTAT` and `Avg VTAT` represent the time elapsed for a vehicle to arrive and the customer to board. These are *post-booking* metrics. If a ride fails early (e.g., "No Driver Found"), these fields are missing. Filling missing values with the median created an artificial feature boundary. 
+*   In a real-world predictive scenario (e.g., predicting success *at the moment the user clicks "Book"*), we **do not know** the future turn-around times. Using them in the model is target leakage because they are proxy indicators of the outcome.
+
+### 📉 Performance Without Leaking Features
+To evaluate true predictive capabilities, we retrained the Random Forest by removing the leaking features (`Avg CTAT` and `Avg VTAT`):
+*   *Accuracy*: `61.93%` (exactly matching the baseline distribution of completed rides)
+*   *ROC-AUC*: `0.502` (mathematically equivalent to a random coin flip)
+*   *F1-Score for Cancellations*: `0.00` (predicted success for all rides)
+
+### 💡 Core Takeaway & Recommendation
+*   **Synthetic/Simulated Data Limitation**: The model's complete loss of predictive power (ROC-AUC ~ 0.50) without TAT metrics confirms that in this dataset, ride success is generated independently of variables like locations, weekdays, or hours. There is no underlying pattern to find in the spatial/temporal columns.
+*   **Real-World Predictors**: To build a viable ride success classifier in production, we need causal real-world data columns, such as **live driver density** in the pickup zone, the **demand-supply ratio** at the requested hour, **historical user cancellation rates**, **live weather conditions**, and **traffic latency index**.
 
 ---
 
