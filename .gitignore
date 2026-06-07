@@ -1,0 +1,16 @@
+# Power BI files
+*.pbi
+*.tmp
+*.zip
+*.log
+
+# Windows system files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Python cache (if scripts are run)
+__pycache__/
+*.py[cod]
+*$py.class
